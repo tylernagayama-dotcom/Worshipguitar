@@ -6,3 +6,7 @@ playwright-report
 *.tsbuildinfo
 *.local
 .DS_Store
+
+# Copied from alphaTab by its Vite plugin on every dev start and build
+public/font/
+public/soundfont/
