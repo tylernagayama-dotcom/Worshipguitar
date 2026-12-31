@@ -1,90 +1,96 @@
-import { expect, test, type Page } from "@playwright/test";
-
-/** Every dot the pattern should show, in order: [row, fret]. Row 0 is low E, on top. */
-const EXPECTED = [
-  [0, 3], [0, 5], [1, 2], [1, 4],
-  [1, 5], [2, 2], [2, 4],
-  [3, 2], [3, 4], [4, 2], [4, 3], [4, 5], [5, 2], [5, 3], [5, 5],
-  [4, 3], null /* rest: no dot */, [2, 0],
-];
-
-type Seen = { dot: number[] | null; at: number };
-
-/** Logs every change of dot as the page draws it. */
-async function recordDots(page: Page) {
-  await page.evaluate(() => {
-    const seen: { dot: number[] | null; at: number }[] = [];
-    (window as unknown as { seen: typeof seen }).seen = seen;
-    let last = "none";
-    new MutationObserver(() => {
-      const dots = [...document.querySelectorAll<SVGGElement>("[data-testid=dot]")];
-      const id = dots.map((d) => d.dataset.note).join() || "none";
-      if (id === last) return;
-      last = id;
-      const dot = dots[0] ? [Number(dots[0].dataset.row), Number(dots[0].dataset.fret)] : null;
-      seen.push({ dot, at: performance.now() });
-    }).observe(document.querySelector(".fretboard")!, { subtree: true, childList: true, attributes: true });
-  });
-}
-
-const seenDots = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen[] }).seen);
+import { expect, test } from "@playwright/test";
+import { CHORUS, INTRO, loopButton, open, play, record, section, seen, setSpeed } from "./helpers";
 
 for (const speed of [0.5, 1]) {
-  test(`shows every dot in order at ${speed}×`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-
-    await page.goto("/");
-    await page.getByRole("button", { name: `${speed}×`, exact: true }).click();
-    const play = page.getByRole("button", { name: "Play", exact: true });
-    await expect(play).toBeEnabled({ timeout: 30_000 });
-    await recordDots(page);
-    await play.click();
+  test(`shows every dot in order at ${speed}×, then stops at the end of the section`, async ({ page }) => {
+    const errors = await open(page);
+    await setSpeed(page, `${speed}×`);
+    await section(page, "Intro").click();
+    await record(page);
+    await play(page);
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
-    await expect(play).toBeVisible({ timeout: 45_000 }); // finished
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible({ timeout: 20_000 });
 
-    const seen = await seenDots(page);
-    // The last entry is the dot clearing when the pattern ends.
-    expect(seen.map((s) => s.dot)).toEqual([...EXPECTED, null]);
-
-    // First dot to last dot is 14 beats at 80 beats a minute: 10.5 s at full speed.
-    const seconds = (seen[EXPECTED.length - 1]!.at - seen[0]!.at) / 1000;
-    expect(Math.abs(seconds - 10.5 / speed)).toBeLessThan(0.5);
+    // It ends by going back to the first note.
+    await expect.poll(async () => (await seen(page)).length).toBe(INTRO.length + 1);
+    const log = await seen(page);
+    expect(log.map((s) => s.dot)).toEqual([...INTRO, INTRO[0]]);
+    // One finger per fret, index on fret 2.
+    expect(log.map((s) => s.finger)).toEqual(["2", "4", "1", "3", "4", "1", "3", "2"]);
+    // Second note to last note is 5 beats at 90 beats a minute.
+    const seconds = (log[6]!.at - log[1]!.at) / 1000;
+    expect(Math.abs(seconds - (5 * 60) / 90 / speed)).toBeLessThan(0.4);
     expect(errors).toEqual([]);
   });
 }
 
-test("neck is drawn in teacher view", async ({ page }) => {
-  await page.goto("/");
-  const names = page.getByTestId("string-name");
-  await expect(names).toHaveText(["E", "A", "D", "G", "B", "e"]);
-  const first = (await names.first().boundingBox())!;
-  const last = (await names.last().boundingBox())!;
-  expect(first.y).toBeLessThan(last.y);
-
-  const neck = (await page.locator(".neck").boundingBox())!;
-  const nut = (await page.getByTestId("nut").boundingBox())!;
-  expect(nut.x).toBeGreaterThan(neck.x + neck.width / 2);
-  // Nothing pushes the page sideways on a phone.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+test("a looped section repeats cleanly, with the hand following", async ({ page }) => {
+  await open(page);
+  await section(page, "Chorus 1").click();
+  await loopButton(page).click();
+  await record(page);
+  await play(page);
+  // The chorus lasts 5.3 s. Wait for two full passes and the start of a third.
+  await expect.poll(async () => (await seen(page)).length, { timeout: 25_000 }).toBeGreaterThanOrEqual(15);
+  const log = await seen(page);
+  const pass = [...CHORUS, null];
+  expect(log.slice(0, 15).map((s) => s.dot)).toEqual([...pass, ...pass, CHORUS[0]]);
+  expect(log.slice(7, 13).map((s) => s.finger)).toEqual(["4", "2", "4", "2", "2", "3"]);
+  const length = (log[8]!.at - log[1]!.at) / 1000;
+  expect(Math.abs(length - 16 / 3)).toBeLessThan(0.3);
 });
 
-test("Play works the moment it turns on, and stays on Pause", async ({ page }) => {
-  await page.goto("/");
-  await page.locator("button.play:enabled").click({ timeout: 30_000 });
-  await expect(page.getByTestId("dot")).toHaveCount(1);
-  await page.waitForTimeout(1500);
-  await expect(page.locator("button.play")).toHaveText("Pause");
+test("count-in waits one bar before the first note", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /^Speed/ }).click();
+  await page.getByRole("switch", { name: /Count-in/ }).click();
+  await page.keyboard.press("Escape");
+  await record(page);
+  await play(page);
+  await expect(page.locator(".readout")).toContainText("Count-in");
+  // No string is struck while the clicks sound.
+  await expect(page.getByTestId("struck")).toHaveCount(0);
+  await expect.poll(async () => (await seen(page)).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+  const [first, second] = await seen(page);
+  // One bar of clicks (2.67 s) and one beat (0.67 s).
+  expect((second!.at - first!.at) / 1000).toBeGreaterThan(3.1);
 });
 
-test("pausing keeps the note on screen, back to start clears it", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
-  await expect(page.getByTestId("readout")).toHaveText("A · low E string, fret 5 · Pinky");
-  await page.getByRole("button", { name: "Pause" }).click();
-  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
-  await expect(page.getByTestId("dot")).toHaveCount(1);
-  await page.getByRole("button", { name: "Back to start" }).click();
-  await expect(page.getByTestId("dot")).toHaveCount(0);
+test("the speed trainer rises after three loops, and holds on Not yet", async ({ page }) => {
+  test.slow();
+  await open(page);
+  // Loop the first two notes with the keyboard, to keep the test short.
+  await page.getByTestId("tab").focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.getByRole("button", { name: /^Speed/ }).click();
+  await page.getByRole("switch", { name: /Speed trainer/ }).click();
+  await page.keyboard.press("Escape");
+  const trainer = page.getByTestId("trainer");
+  await expect(trainer).toContainText("0.5× Loop 1 of 3");
+  await play(page);
+  await expect(trainer).toContainText("Loop 3 of 3", { timeout: 12_000 });
+  await page.getByRole("button", { name: "Not yet" }).click();
+  await expect(trainer).toContainText("0.5× Loop 1 of 3");
+  await expect(trainer).toContainText("0.5× Loop 3 of 3", { timeout: 12_000 });
+  await expect(trainer).toContainText("0.75× Loop 1 of 3", { timeout: 6_000 });
+  await expect(page.getByRole("button", { name: "Speed: 0.75×" })).toBeVisible();
+});
+
+test("a struck string lights up, and again for each new note", async ({ page }) => {
+  await open(page);
+  await expect(page.getByTestId("struck")).toHaveCount(0);
+  await play(page);
+  await expect(page.getByTestId("struck")).toHaveAttribute("data-row", "0");
+  const strike = await page.getByTestId("struck").getAttribute("data-strike");
+  await expect(page.getByTestId("struck")).toHaveAttribute("data-row", "1");
+  expect(await page.getByTestId("struck").getAttribute("data-strike")).not.toBe(strike);
+});
+
+test("the fret window slides up for the bridge and marks the place on the whole neck", async ({ page }) => {
+  await open(page);
+  await expect(page.getByTestId("nut")).toHaveCount(1);
+  await section(page, "Bridge").click();
+  await expect(page.getByTestId("fret-number")).toHaveText(["7", "8", "9", "10", "11"]);
+  await expect(page.getByTestId("neck-window")).toHaveAttribute("data-first", "7");
+  await expect(page.getByTestId("nut")).toHaveCount(0);
 });
