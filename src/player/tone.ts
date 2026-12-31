@@ -5,7 +5,12 @@
 export const TONE = {
   /** alphaTab's guitar is very quiet (about 8% of full level), so lift it into the overdrive first. */
   boost: 9,
-  /** Loudness after the overdrive. */
+  /**
+   * The final volume, after every effect. This makes the tone as loud as
+   * alphaTab's plain guitar (20.4 dB down). Change it alone to turn the guitar up or down.
+   */
+  volume: 0.0955,
+  /** Loudness after the overdrive, going into the echo and room. */
   level: 1.1,
   /** How hard the overdrive is pushed. 1 is almost clean, 10 is rock. */
   drive: 4,
@@ -67,7 +72,8 @@ export function createTone(context: BaseAudioContext): Tone {
   const speaker = filter("lowpass", TONE.brightness);
   const limiter = new DynamicsCompressorNode(context, { threshold: -8, ratio: 6, attack: 0.004, release: 0.2 });
   const level = gain(TONE.level);
-  input.connect(gain(TONE.boost)).connect(drive).connect(warmth).connect(speaker).connect(level).connect(limiter).connect(context.destination);
+  input.connect(gain(TONE.boost)).connect(drive).connect(warmth).connect(speaker).connect(level).connect(limiter);
+  limiter.connect(gain(TONE.volume)).connect(context.destination);
 
   const space = gain(1);
   level.connect(space);
