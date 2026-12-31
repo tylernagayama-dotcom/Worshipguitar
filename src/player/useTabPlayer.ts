@@ -24,7 +24,7 @@ export function useTabPlayer(tex: string, speed: number) {
     if (!host.current) return;
     const color = (hex: string) => model.Color.fromJson(hex)!;
     const player = new AlphaTabApi(host.current, {
-      core: { fontDirectory: "/font/" },
+      core: { fontDirectory: `${import.meta.env.BASE_URL}font/` },
       display: {
         layoutMode: LayoutMode.Page,
         staveProfile: StaveProfile.Tab,
@@ -47,7 +47,7 @@ export function useTabPlayer(tex: string, speed: number) {
       },
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
-        soundFont: "/soundfont/default.sf3",
+        soundFont: `${import.meta.env.BASE_URL}soundfont/default.sf3`,
         scrollMode: ScrollMode.Off,
         enableUserInteraction: false,
       },
