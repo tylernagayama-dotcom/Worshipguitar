@@ -157,6 +157,13 @@ export function nextPicked(steps: readonly Step[], from: number, range: { start:
   return picked.find((s) => s.index > from) ?? (loop ? picked[0] : undefined) ?? null;
 }
 
+/** The moment that plays after this one: the next in the chosen part, or its start again in a loop. */
+export function following(steps: readonly Step[], from: number, range: { start: number; end: number } | null, loop: boolean): Step | null {
+  const next = steps[from + 1];
+  if (next && (!range || next.start < range.end || steps[from]!.start >= range.end)) return next;
+  return loop ? steps[range ? stepAt(steps, range.start) : 0]! : null;
+}
+
 export function formatTime(ms: number): string {
   const seconds = Math.floor(ms / 1000 + 1e-6);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

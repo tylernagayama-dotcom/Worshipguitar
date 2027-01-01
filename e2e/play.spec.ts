@@ -90,7 +90,65 @@ test("the fret window slides up for the bridge and marks the place on the whole 
   await open(page);
   await expect(page.getByTestId("nut")).toHaveCount(1);
   await section(page, "Bridge").click();
-  await expect(page.getByTestId("fret-number")).toHaveText(["7", "8", "9", "10", "11"]);
-  await expect(page.getByTestId("neck-window")).toHaveAttribute("data-first", "7");
+  await expect(page.getByTestId("fret-number")).toHaveText(["6", "7", "8", "9", "10"]);
+  await expect(page.getByTestId("neck-window")).toHaveAttribute("data-first", "6");
   await expect(page.getByTestId("nut")).toHaveCount(0);
+});
+
+test("fingers stay on the sounding note through the whole song, slides included", async ({ page }) => {
+  test.slow();
+  const errors = await open(page);
+  await page.evaluate(() => {
+    const log = { frames: 0, slid: 0, worst: 0, missing: 0, at: "" };
+    (window as unknown as { log: typeof log }).log = log;
+    const look = () => {
+      requestAnimationFrame(look);
+      const dot = document.querySelector<SVGGElement>("[data-testid=dot]");
+      // A fading dot belongs to a note whose finger is already leaving for the next.
+      if (!dot || dot.dataset.fret === "0" || Number(dot.getAttribute("opacity")) < 1) return;
+      log.frames++;
+      const finger = document.querySelector<HTMLElement>("[data-testid=finger][data-pressed=true]");
+      if (!finger) return void log.missing++;
+      const circle = dot.querySelector("circle")!;
+      const [x, y] = [Number(circle.getAttribute("cx")), Number(circle.getAttribute("cy"))];
+      const half = parseFloat(finger.style.width) / 2;
+      const dx = Math.abs(parseFloat(finger.style.left) + half - x);
+      // The dot has to sit inside the rounded fingertip.
+      const above = Math.max(0, parseFloat(finger.style.top) + Number(circle.getAttribute("r")) - y);
+      if (dx + above > log.worst) [log.worst, log.at] = [dx + above, dot.dataset.note!];
+      if (document.querySelector("[data-testid=readout]")!.textContent!.includes("slide to")) log.slid++;
+    };
+    look();
+  });
+  await play(page);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible({ timeout: 45_000 });
+  const log = await page.evaluate(() => (window as unknown as { log: { frames: number; slid: number; worst: number; missing: number; at: string } }).log);
+  expect(log.frames).toBeGreaterThan(200);
+  expect(log.slid).toBeGreaterThan(10);
+  expect(log.missing).toBe(0);
+  expect(log.worst, `note ${log.at}`).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
+test("a slide moves the note and hand along the string, without a new pick", async ({ page }) => {
+  await open(page);
+  await section(page, "Bridge").click();
+  await expect(page.getByTestId("readout")).toContainText("fret 7, slide to fret 9");
+  const x = () => page.locator("[data-testid=dot] circle").evaluate((c) => Number(c.getAttribute("cx")));
+  // Let the neck finish moving up.
+  await page.waitForTimeout(500);
+  const start = await x();
+  await play(page);
+  // Watched from inside the page, because the slide lasts a third of a second.
+  const strike = await page
+    .waitForFunction((from) => {
+      const dot = document.querySelector<HTMLElement>("[data-testid=dot]");
+      const moved = Number(dot?.querySelector("circle")!.getAttribute("cx")) < from - 20;
+      return dot?.dataset.fret === "7" && moved && document.querySelector<HTMLElement>("[data-testid=struck]")!.dataset.strike;
+    }, start)
+    .then((found) => found.jsonValue());
+  await expect(page.getByTestId("dot")).toHaveAttribute("data-fret", "9");
+  expect(await page.getByTestId("struck").getAttribute("data-strike")).toBe(strike);
+  await expect(page.locator("[data-testid=finger][data-pressed=true]")).toHaveAttribute("data-finger", "3");
 });

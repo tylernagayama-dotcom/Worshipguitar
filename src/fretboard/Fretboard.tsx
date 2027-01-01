@@ -2,9 +2,12 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { fingerName, type SoundingNote } from "../music/notes";
 import type { Step } from "../music/songModel";
 import { STRINGS } from "../music/strings";
-import { useCompact, useGlide } from "../ui/hooks";
+import type { Clock } from "../player/usePractice";
+import { useCompact } from "../ui/hooks";
 import { dotPosition, FRETS_ON_NECK, FRETS_SHOWN, fretCenterX, rowY, SINGLE_INLAYS, wireX, type Board } from "./geometry";
 import { NeckStrip } from "./NeckStrip";
+import type { Pose } from "./pose";
+import { usePose } from "./usePose";
 
 export type LabelMode = "note" | "fret" | "nashville";
 
@@ -24,25 +27,27 @@ const COMPACT = {
   bare: { height: 142, offset: 0 },
   numbers: 14, neckTop: 27, neckHeight: 111, firstString: 36, nut: 5,
 };
-/**
- * How far below the played string each idle fingertip waits, in strings. Good
- * technique keeps idle fingers curved and close, never flat across the neck.
- * The middle finger is the longest, so it waits the highest.
- */
-const WAITS: Record<number, number> = { 1: 1, 2: 0.4, 3: 0.7, 4: 1.4 };
-const LOWEST_WAIT = 4.6;
-
-type Props = { step: Step; next: Step | null; labels: LabelMode; showHand: boolean;
+type Props = {
+  step: Step;
+  /** The next picked note, shown as a hint. */
+  next: Step | null;
+  /** The step that plays after this one. */
+  following: Step | null;
+  labels: LabelMode;
+  showHand: boolean;
+  clock: Clock;
+  speed: number;
   /** Rises with each picked note while the song sounds; null when silent. */
   strike: number | null;
 };
 
-export function Fretboard({ step, next, labels, showHand, strike }: Props) {
+export function Fretboard({ step, next, following, labels, showHand, clock, speed, strike }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(992);
   const clip = useId();
   const size = useCompact() ? COMPACT : DESKTOP;
-  const firstFret = useGlide(step.firstFret);
+  const pose = usePose({ step, next: following, clock, speed, playing: strike !== null });
+  const firstFret = pose.window;
 
   // Draw at the real width, so text and dots keep their size on a phone.
   useLayoutEffect(() => {
@@ -83,9 +88,10 @@ export function Fretboard({ step, next, labels, showHand, strike }: Props) {
 
   const dots = (notes: SoundingNote[], kind: "dot" | "next-dot") =>
     notes.map((note) => {
-      const { x, y } = dotPosition(board, note.string.row, note.fret);
+      const sliding = kind === "dot" && note.slideTo !== null ? pose.slide : 0;
+      const { x, y } = dotPosition(board, note.string.row, note.fret + sliding);
       return (
-        <g key={note.id} className={kind} data-testid={kind} data-note={note.id} data-row={note.string.row} data-fret={note.fret}>
+        <g key={note.id} className={kind} opacity={kind === "dot" ? pose.dot : undefined} data-testid={kind} data-note={note.id} data-row={note.string.row} data-fret={note.fret}>
           <circle cx={x} cy={y} r={size.dot} />
           <text x={x} y={y + 5} textAnchor="middle">
             {noteLabel(note, labels)}
@@ -144,7 +150,7 @@ export function Fretboard({ step, next, labels, showHand, strike }: Props) {
               step.notes.map((note) => (
                 <StruckString
                   key={note.string.row}
-                  finger={note.fret === 0 ? neckRight : fretCenterX(board, note.fret)}
+                  finger={note.fret === 0 ? neckRight : fretCenterX(board, note.fret + (note.slideTo === null ? 0 : pose.slide))}
                   left={board.left}
                   right={neckRight}
                   y={rowY(board, note.string.row)}
@@ -161,14 +167,14 @@ export function Fretboard({ step, next, labels, showHand, strike }: Props) {
           ))}
         </svg>
 
-        {showHand && <Hand step={step} board={board} size={size} strike={strike} />}
+        {showHand && <Hand step={step} pose={pose} board={board} size={size} />}
 
         <svg className="dots" width={width} height={place.height}>
           {dots(upcoming, "next-dot")}
           {dots(step.notes.filter(visible), "dot")}
         </svg>
       </div>
-      <NeckStrip step={step} next={next} left={size.left} />
+      <NeckStrip step={step} next={next} left={size.left} slide={pose.slide} />
     </div>
   );
 }
@@ -195,38 +201,43 @@ function StruckString({ finger, left, right, y, weight, row, strike }: StruckPro
   );
 }
 
-type HandProps = { step: Step; board: Board; size: typeof DESKTOP; strike: number | null };
+type HandProps = { step: Step; pose: Pose; board: Board; size: typeof DESKTOP };
 
-/** Four see-through fingers from below the neck: index nearest the nut, pinky nearest the body. */
-function Hand({ step, board, size, strike }: HandProps) {
-  const fretted = step.notes.filter((n) => n.finger && n.fret > 0);
-  // Over a rest or an open string the hand relaxes near the lower strings.
-  const reach = fretted.length > 0 ? Math.min(...fretted.map((n) => n.string.row)) : 3;
+/** Four fingers from below the neck: index nearest the nut, pinky nearest the body. */
+function Hand({ step, pose, board, size }: HandProps) {
   return (
     <div className="hand" data-testid="hand">
-      {([1, 2, 3, 4] as const).map((finger) => {
-        const pressed = fretted.filter((n) => n.finger === finger);
-        const pressing = pressed.length > 0;
-        const fret = pressed[0]?.fret ?? step.hand + finger - 1;
-        if (fret < step.firstFret || fret >= step.firstFret + FRETS_SHOWN) return null;
-        const row = pressing ? Math.min(...pressed.map((n) => n.string.row)) : Math.min(LOWEST_WAIT, reach + WAITS[finger]!);
+      {pose.fingers.map(({ finger, pressing, fret, row, lift, squash, tilt }) => {
         const x = fretCenterX(board, fret);
+        // Fingers fade as they leave the frets in view.
+        const inside = Math.min(x - board.left, board.right - x) / (size.finger / 2);
+        if (fret < 0.5 || inside <= 0) return null;
+        const half = size.finger / 2;
         // On the low E string the fingertip stops short of the fret number.
-        const highest = board.top - size.dot - 3;
-        const tip = Math.max(highest, rowY(board, row) - (size.finger / 2 - (pressing ? 3 : 0)));
-        const press = pressing && strike !== null ? again("press", strike) : "";
+        const top = Math.max(board.top - size.dot - 3, rowY(board, row) - half + Math.min(3, half - size.dot) * (1 - lift));
+        const height = size.hand.bottom - top;
+        const lean = -Math.sin((tilt * Math.PI) / 180) * height;
         return (
-          <div key={finger}>
+          <div key={finger} style={{ opacity: Math.min(1, inside) }}>
             <div
-              className={`finger ${press}`}
+              className="finger"
               data-testid="finger"
               data-finger={finger}
-              data-fret={fret}
+              data-fret={step.notes.some((n) => n.finger === finger && n.fret > 0) ? step.notes.find((n) => n.finger === finger)!.fret : step.hand + finger - 1}
               data-pressed={pressing}
-              style={{ left: x - size.finger / 2, width: size.finger, top: tip, height: size.hand.bottom - tip }}
+              style={{
+                left: x - half,
+                width: size.finger,
+                top,
+                height,
+                transformOrigin: `50% ${half}px`,
+                transform: `rotate(${tilt}deg) scale(${1 + 0.06 * lift + 0.05 * squash}, ${1 + 0.03 * lift - 0.03 * squash})`,
+                // The higher a finger, the further its shadow.
+                filter: `drop-shadow(0 ${1 + 7 * lift}px ${1 + 6 * lift}px rgb(0 0 0 / 0.3))`,
+              }}
             />
             {pressing && (
-              <span className="finger-name" style={{ left: x, top: size.hand.name }}>
+              <span className="finger-name" style={{ left: x + lean, top: size.hand.name }}>
                 {fingerName(finger)}
               </span>
             )}

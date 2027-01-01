@@ -1,4 +1,4 @@
-import type { model } from "@coderline/alphatab";
+import { model } from "@coderline/alphatab";
 import { fromAlphaTab, type GuitarString } from "./strings";
 
 export type Finger = 0 | 1 | 2 | 3 | 4;
@@ -14,6 +14,10 @@ export type SoundingNote = {
   finger: Finger | null;
   /** Held over from the note before, so it is not picked again. */
   tied: boolean;
+  /** Fret this note slides to while it sounds, or null. */
+  slideTo: number | null;
+  /** Reached by a slide without a new pick, so the string keeps ringing. */
+  slidInto: boolean;
 };
 
 const SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -43,13 +47,22 @@ export function fingerName(finger: Finger): string {
   return FINGERS[finger];
 }
 
+const { Shift, Legato } = model.SlideOutType;
+const slides = (note: model.Note) => note.slideTarget !== null && (note.slideOutType === Shift || note.slideOutType === Legato);
+
+/** A slide keeps the same finger pressed down all the way, so the first note decides it. */
+function fingerOf(note: model.Note): Finger | null {
+  if (note.slideOrigin && slides(note.slideOrigin)) return fingerOf(note.slideOrigin);
+  const finger = note.leftHandFinger as number;
+  return finger >= 0 && finger <= 4 ? (finger as Finger) : null;
+}
+
 /** Turns the beats alphaTab says are sounding into what the page draws. */
 export function readNotes(beats: readonly model.Beat[]): SoundingNote[] {
   return beats.flatMap((beat) =>
     beat.notes.map((note) => {
       const string = fromAlphaTab(note.string);
       const midi = string.openMidi + note.fret;
-      const finger = note.leftHandFinger as number;
       return {
         id: note.id,
         string,
@@ -57,8 +70,10 @@ export function readNotes(beats: readonly model.Beat[]): SoundingNote[] {
         midi,
         name: spell(midi, beat.voice.bar.keySignature),
         nashville: nashville(midi, beat.voice.bar.keySignature),
-        finger: finger >= 0 && finger <= 4 ? (finger as Finger) : null,
+        finger: fingerOf(note),
         tied: note.isTieDestination,
+        slideTo: slides(note) ? note.slideTarget!.fret : null,
+        slidInto: note.slideOrigin?.slideOutType === Legato,
       };
     }),
   );

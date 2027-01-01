@@ -122,7 +122,7 @@ test("dragging the timeline out of the loop turns the loop off", async ({ page }
   await page.mouse.up();
   await expect(loopButton(page)).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId(part)).toContainText("Full song");
-  await expect(page.getByTestId("neck-window")).toHaveAttribute("data-first", "7");
+  await expect(page.getByTestId("neck-window")).toHaveAttribute("data-first", "6");
 });
 
 test("key, octave and search wait for later phases", async ({ page, isMobile }) => {

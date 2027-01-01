@@ -3,17 +3,18 @@ import type { Song } from "./types";
 /**
  * An original 14-bar exercise (not a song) that uses everything the practice
  * screen shows: six sections with a repeated name, all six strings, open
- * strings, a rest, and a move up to the 7th fret.
+ * strings, a rest, two slides, and a move up to the 7th fret.
  *
  * alphaTex reminders:
  * - `4.5` is fret 4 on the A string: the text counts strings from high e = 1.
+ * - `sl` slides to the next note without picking again.
  * - `lf` counts the thumb as 1, so index = 2, middle = 3, ring = 4, pinky = 5.
  */
 const tex = String.raw`
 \title "Practice pattern"
 \tempo 90
 \track "Lead"
-\instrument electricguitarclean
+\instrument overdrivenguitar
 \ks D
 \ts 4 4
 \section "Intro"
@@ -26,12 +27,12 @@ const tex = String.raw`
 5.5{lf 5}.2 r.2 |
 \section "Prechorus"
 0.4.4 2.4{lf 2}.4 4.4{lf 4}.4 0.3.4 |
-2.3{lf 2}.4 4.3{lf 4}.4 2.3{lf 2}.2 |
+2.3{sl lf 3}.4 4.3{lf 3}.4 2.3{lf 2}.2 |
 \section "Chorus"
 4.5{lf 5}.4 2.4{lf 3}.4 4.4{lf 5}.4 2.3{lf 3}.4 |
 2.2{lf 3}.4 3.2{lf 4}.2 r.4 |
 \section "Bridge"
-7.3{lf 2}.4 9.3{lf 4}.4 7.2{lf 2}.4 8.2{lf 3}.4 |
+7.3{sl lf 4}.4 9.3{lf 4}.4 7.2{lf 2}.4 8.2{lf 3}.4 |
 10.2{lf 5}.4 8.2{lf 3}.4 7.2{lf 2}.2 |
 \section "Chorus"
 4.5{lf 5}.4 2.4{lf 3}.4 4.4{lf 5}.4 2.3{lf 3}.4 |
@@ -74,8 +75,8 @@ export const practicePattern: Song = {
         track: "lead",
         bars: [7, 8],
         title: "Let the open strings ring",
-        tip: "Curl your fingers so they do not touch the open strings.",
-        techniques: ["Open strings"],
+        tip: "Curl your fingers so they do not touch the open strings. For the slide, keep your middle finger pressed down all the way from fret 2 to fret 4.",
+        techniques: ["Open strings", "Slide"],
       },
       {
         track: "lead",
@@ -87,9 +88,9 @@ export const practicePattern: Song = {
       {
         track: "lead",
         bars: [11, 12],
-        title: "Move up to the 7th fret",
-        tip: "Look at fret 7 before you move, then land on it with your index.",
-        techniques: ["Position shift"],
+        title: "Slide up to the 9th fret",
+        tip: "Pick once with your ring finger on fret 7 and keep pressing as you slide to fret 9. Your index then sits right over fret 7.",
+        techniques: ["Position shift", "Slide"],
       },
       {
         track: "lead",

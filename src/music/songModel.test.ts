@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { practicePattern } from "../songs/practicePattern";
 import type { Song } from "../songs/types";
 import { fretWindows } from "./hand";
-import { buildSong, formatTime, nextPicked, numberRepeats, stepAt, stepForBeats } from "./songModel";
+import { buildSong, following, formatTime, nextPicked, numberRepeats, stepAt, stepForBeats } from "./songModel";
 
 const song = buildSong(practicePattern);
 const withTex = (tex: string): Song => ({ tex, info: { ...practicePattern.info, phrases: [] } });
@@ -62,6 +62,28 @@ describe("notes", () => {
   });
 });
 
+describe("slides", () => {
+  it("keeps the finger that started the slide, whatever the tab says", () => {
+    const slide = buildSong(withTex(String.raw`\ks D \ts 4 4 7.3{sl lf 4}.4 9.3{lf 2}.4 9.3{lf 2}.2 |`));
+    expect(slide.steps.map((s) => [s.notes[0]!.finger, s.notes[0]!.slideTo, s.notes[0]!.slidInto])).toEqual([
+      [3, 9, false],
+      [3, null, true],
+      [1, null, false],
+    ]);
+  });
+});
+
+describe("what plays next", () => {
+  it("stays inside a chosen part, and wraps only in a loop", () => {
+    const chorus = song.sections[3]!;
+    const last = stepAt(song.steps, chorus.end - 1);
+    expect(following(song.steps, last, chorus, true)!.start).toBe(chorus.start);
+    expect(following(song.steps, last, chorus, false)).toBeNull();
+    expect(following(song.steps, last, null, false)!.index).toBe(last + 1);
+    expect(following(song.steps, song.steps.length - 1, null, true)!.index).toBe(0);
+  });
+});
+
 describe("fret window", () => {
   it("shows every note, and moves only between phrases", () => {
     song.steps.forEach((step, i) => {
@@ -73,13 +95,14 @@ describe("fret window", () => {
       const before = song.steps[i - 1];
       if (before?.phrase === step.phrase) expect(step.firstFret).toBe(before.firstFret);
     });
-    expect(song.steps.find((s) => s.bar === 11)!.firstFret).toBe(7);
+    expect(song.steps.find((s) => s.bar === 11)!.firstFret).toBe(6);
     expect(song.steps.at(-1)!.firstFret).toBe(1);
   });
 
   it("still shows every note when one phrase is wider than the window", () => {
-    const wide = [2, 9].map((hand) => ({ group: 0, hand, notes: [] }));
-    expect(fretWindows(wide)).toEqual([1, 9]);
+    const wide = buildSong(withTex(String.raw`\ks D \ts 4 4 2.4{lf 2}.2 9.4{lf 2}.2 |`));
+    const group = wide.steps.map(({ hand, notes }) => ({ group: 0, hand, notes }));
+    expect(fretWindows(group)).toEqual([1, 9]);
   });
 
   it("never shows frets past the 22nd at the top of the neck", () => {

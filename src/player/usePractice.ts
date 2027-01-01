@@ -12,6 +12,7 @@ import {
   type Settings,
 } from "@coderline/alphatab";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { SLIDE_SHARE } from "../fretboard/pose";
 import { stepAt, stepForBeats, type SongModel, type Span } from "../music/songModel";
 import { rangeOf, type Selection } from "../practice/selection";
 import { tempoReducer, type Speed } from "../practice/trainer";
@@ -109,6 +110,7 @@ export function usePractice(song: SongModel) {
         soundFont: `${import.meta.env.BASE_URL}soundfont/default.sf3`,
         scrollMode: ScrollMode.Off,
         enableUserInteraction: false,
+        slide: { shiftSlideDurationRatio: SLIDE_SHARE },
       },
     });
     const isPlaying = () => player.playerState === synth.PlayerState.Playing;
@@ -143,8 +145,11 @@ export function usePractice(song: SongModel) {
       if (!isPlaying()) setStepIndex(stepAt(song.steps, e.currentTick));
     });
     player.activeBeatsChanged.on((e) => {
-      setStepIndex(stepForBeats(song.steps, e.activeBeats, player.tickPosition));
-      setStrikes((n) => n + 1);
+      const index = stepForBeats(song.steps, e.activeBeats, player.tickPosition);
+      setStepIndex(index);
+      // A note reached by a slide is not picked, so its string just rings on.
+      const { notes } = song.steps[index]!;
+      if (notes.length === 0 || notes.some((n) => !n.slidInto)) setStrikes((n) => n + 1);
     });
     // Sent at the end of every pass through a loop too.
     player.playerFinished.on(() => {

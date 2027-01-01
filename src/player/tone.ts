@@ -1,21 +1,25 @@
 /**
- * The guitar tone: a light overdrive, an echo and a soft room, in that order,
- * like a small worship pedalboard. Turn these numbers to taste.
+ * The guitar tone: a crunchy overdrive, a speaker cabinet, an echo and a soft
+ * room, in that order, like a small worship pedalboard. Turn these to taste.
  */
 export const TONE = {
-  /** alphaTab's guitar is very quiet (about 8% of full level), so lift it into the overdrive first. */
-  boost: 9,
+  /** alphaTab's guitar is very quiet (about 6% of full level), so lift it into the overdrive first. */
+  boost: 10,
+  /** Middle frequencies pushed into the overdrive, in decibels. This is the bark of a tube amp. */
+  bark: 7,
+  /** How hard the overdrive is pushed. 1 is almost clean, 10 is rock. */
+  drive: 7,
+  /** Lopsided clipping, as in a tube amp. 0 is even and smoother. */
+  grit: 0.25,
+  /** Loudness after the overdrive, going into the echo and room. */
+  level: 1.5,
+  /** Treble is rolled off above this, as a guitar speaker does. */
+  brightness: 4800,
   /**
    * The final volume, after every effect. This makes the tone as loud as
-   * alphaTab's plain guitar (20.4 dB down). Change it alone to turn the guitar up or down.
+   * alphaTab's plain clean guitar. Change it alone to turn the guitar up or down.
    */
-  volume: 0.0955,
-  /** Loudness after the overdrive, going into the echo and room. */
-  level: 1.1,
-  /** How hard the overdrive is pushed. 1 is almost clean, 10 is rock. */
-  drive: 4,
-  /** Treble is rolled off above this, as a guitar speaker does. */
-  brightness: 4200,
+  volume: 0.0447,
   /** Loudness of the echoes and the room, next to the guitar itself at 1. */
   echo: 0.2,
   room: 0.24,
@@ -24,12 +28,13 @@ export const TONE = {
   roomSeconds: 2.2,
 };
 
-/** Soft clipping that keeps quiet notes at their own level. */
-export function overdriveCurve(drive: number, points = 1025): Float32Array<ArrayBuffer> {
+/** Soft clipping that keeps quiet notes at their own level. Grit makes one side clip sooner. */
+export function overdriveCurve(drive: number, grit = 0, points = 1025): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(points);
   for (let i = 0; i < points; i++) {
     const x = (i / (points - 1)) * 2 - 1;
-    curve[i] = Math.tanh(x * drive) / drive;
+    const push = x > 0 ? drive * (1 + grit) : drive * (1 - grit);
+    curve[i] = Math.tanh(x * push) / push;
   }
   return curve;
 }
@@ -66,13 +71,22 @@ export function createTone(context: BaseAudioContext): Tone {
   const filter = (type: BiquadFilterType, frequency: number, more: BiquadFilterOptions = {}) =>
     new BiquadFilterNode(context, { type, frequency, Q: 0.7, ...more });
 
-  const input = filter("highpass", 80);
-  const drive = new WaveShaperNode(context, { curve: overdriveCurve(TONE.drive), oversample: "4x" });
-  const warmth = filter("peaking", 750, { gain: 2.5 });
-  const speaker = filter("lowpass", TONE.brightness);
+  // Low notes turn muddy when they are overdriven, so thin them first.
+  const input = filter("highpass", 110);
+  const bark = filter("peaking", 800, { gain: TONE.bark });
+  const drive = new WaveShaperNode(context, { curve: overdriveCurve(TONE.drive, TONE.grit), oversample: "4x" });
+  // The cabinet: some body, some bite, and a steep fall above.
+  const cabinet = [
+    filter("highpass", 75),
+    filter("peaking", 180, { gain: 2 }),
+    filter("peaking", 2600, { gain: 4, Q: 0.9 }),
+    filter("lowpass", TONE.brightness),
+    filter("lowpass", TONE.brightness),
+  ];
   const limiter = new DynamicsCompressorNode(context, { threshold: -8, ratio: 6, attack: 0.004, release: 0.2 });
   const level = gain(TONE.level);
-  input.connect(gain(TONE.boost)).connect(drive).connect(warmth).connect(speaker).connect(level).connect(limiter);
+  input.connect(bark).connect(gain(TONE.boost)).connect(drive);
+  cabinet.reduce<AudioNode>((from, part) => from.connect(part), drive).connect(level).connect(limiter);
   limiter.connect(gain(TONE.volume)).connect(context.destination);
 
   const space = gain(1);

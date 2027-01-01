@@ -9,6 +9,9 @@ describe("guitar tone", () => {
     expect(at(0.05) / 0.05).toBeGreaterThan(0.95);
     expect(at(1)).toBeLessThan(0.5);
     expect(at(-0.5)).toBeCloseTo(-at(0.5));
+    // With grit, one side is squashed more than the other.
+    const gritty = overdriveCurve(4, 0.25);
+    expect(gritty.at(-1)!).toBeLessThan(-gritty[0]!);
   });
 
   it("echoes on the dotted eighth, following the speed", () => {

@@ -18,9 +18,12 @@
   --range: #8aad96;
   --rail: #777777;
   --note: #ecd2b8;
-  --note-text: #211a15;
-  --finger-name: #ecd2b8;
-  --hand: #ffffff6b;
+  --now: #62b0ff;
+  --now-text: #071a30;
+  --finger-name: #8cc6ff;
+  /* 58% see-through before; 30% less is 41%. Idle fingers go one step further. */
+  --hand: rgb(255 255 255 / 0.59);
+  --hand-idle: rgb(255 255 255 / 0.72);
   --switch-on: #a8cbb3;
   --switch-knob: #1a1a1a;
   --switch-off: #393939;
@@ -46,8 +49,9 @@
     --range: #6e937a;
     --rail: #a1a1a1;
     --note: #f3d9ba;
-    --finger-name: #684832;
-    --hand: #827c758a;
+    --finger-name: #1f5f9e;
+    --hand: rgb(130 124 117 / 0.68);
+    --hand-idle: rgb(130 124 117 / 0.77);
     --switch-on: #34664a;
     --switch-knob: #fafafa;
     --switch-off: #e7e7e7;
@@ -198,20 +202,16 @@ main {
 @keyframes swing-b { 0% { transform: scaleY(1); } 8% { transform: scaleY(-0.9); } 16% { transform: scaleY(0.78); } 25% { transform: scaleY(-0.64); } 34% { transform: scaleY(0.5); } 44% { transform: scaleY(-0.38); } 55% { transform: scaleY(0.27); } 67% { transform: scaleY(-0.17); } 80% { transform: scaleY(0.08); } 100% { transform: scaleY(0); } }
 @keyframes ring-a { from { opacity: 0.4; transform: scaleY(1); } to { opacity: 0; transform: scaleY(0); } }
 @keyframes ring-b { from { opacity: 0.4; transform: scaleY(1); } to { opacity: 0; transform: scaleY(0); } }
-.dot circle { fill: var(--note); }
-.next-dot circle { fill: var(--note); fill-opacity: 0.28; stroke: var(--note); stroke-dasharray: 3 3; stroke-opacity: 0.9; }
+.dot circle { fill: var(--now); }
+/* Dark, so its label reads on the neck and on a finger. */
+.next-dot circle { fill: #3b2a20; fill-opacity: 0.88; stroke: var(--note); stroke-dasharray: 3 3; stroke-opacity: 0.9; }
 .board .dot text, .board .next-dot text { font-size: 14px; font-weight: 600; }
-.board .dot text { fill: var(--note-text); }
+.board .dot text { fill: var(--now-text); }
 /* The neck is dark in both themes, so this label is always light. */
 .board .next-dot text { fill: #f3e6d8; }
 
-.finger { position: absolute; border-radius: 29px; background: var(--hand); transition: top 0.13s ease-out, height 0.13s ease-out; }
-.finger[data-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--note); }
-/* The finger comes down onto the string. */
-.press-a { animation: press-a 0.16s ease-out; }
-.press-b { animation: press-b 0.16s ease-out; }
-@keyframes press-a { from { transform: translateY(5px) scale(1.07); } }
-@keyframes press-b { from { transform: translateY(5px) scale(1.07); } }
+.finger { position: absolute; border-radius: 29px; background: var(--hand-idle); will-change: transform; }
+.finger[data-pressed="true"] { background: var(--hand); box-shadow: inset 0 0 0 2px var(--now); }
 .finger-name { position: absolute; color: var(--finger-name); font-size: 12px; line-height: 16px; transform: translateX(-50%); }
 
 .neck-strip { display: flex; align-items: center; margin-top: 8px; color: var(--text-2); font-size: 12px; line-height: 16px; }
@@ -222,6 +222,7 @@ main {
 .neck-inlay, .neck-now, .neck-next { top: 50%; width: 4px; height: 4px; border-radius: 50%; background: #bca590; transform: translate(-50%, -50%); }
 .neck-inlay.double { height: 10px; border-radius: 2px; }
 .neck-now, .neck-next { width: 8px; height: 8px; background: var(--note); }
+.neck-now { background: var(--now); }
 .neck-next { opacity: 0.5; }
 .neck-window { top: -4px; bottom: -4px; border: 2px solid var(--range); border-radius: 4px; transition: left 0.28s ease-out, right 0.28s ease-out; }
 
@@ -252,6 +253,8 @@ main {
     color-mix(in srgb, var(--accent) 30%, transparent);
   pointer-events: none;
 }
+/* The note being played, in the same blue as on the neck. */
+.at-surface .at-highlight * { fill: var(--finger-name); }
 .at-cursor-bar, .at-cursor-beat { display: none; }
 .at-selection div { background: color-mix(in srgb, var(--range) 32%, transparent); }
 
@@ -395,8 +398,8 @@ main {
   .speed-menu { right: -104px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .finger, .neck-window, .switch-track::after { transition: none; }
-  .finger, .string-blur { animation: none; }
+  .neck-window, .switch-track::after { transition: none; }
+  .string-blur { animation: none; }
   /* Still lit, but flat. */
   .swing-a, .swing-b { animation: none; transform: scaleY(0); }
 }

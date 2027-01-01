@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 export function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
@@ -14,28 +14,6 @@ export function useMediaQuery(query: string): boolean {
 
 export const useCompact = () => useMediaQuery("(max-width: 860px)");
 export const useReducedMotion = () => useMediaQuery("(prefers-reduced-motion: reduce)");
-
-/** Glides to a new number, or jumps when the visitor asked for less motion. */
-export function useGlide(target: number, ms = 280): number {
-  const still = useReducedMotion();
-  const [value, setValue] = useState(target);
-  const current = useRef(target);
-
-  useEffect(() => {
-    if (current.current === target) return;
-    const from = current.current;
-    const began = performance.now();
-    let frame = requestAnimationFrame(function move(now) {
-      const share = still ? 1 : Math.min(1, Math.max(0, (now - began) / ms));
-      current.current = share === 1 ? target : from + (target - from) * (1 - (1 - share) ** 3);
-      setValue(current.current);
-      if (share < 1) frame = requestAnimationFrame(move);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [target, ms, still]);
-
-  return value;
-}
 
 /**
  * Space plays and pauses, except on a button reached with the keyboard: there

@@ -22,29 +22,33 @@ export type HandStep = { group: number; hand: number; notes: readonly SoundingNo
 
 /**
  * First fret of the window for each step. The window only moves when the group
- * (phrase) changes. A phrase too wide for five frets has no such position; only
- * then does the window move inside it.
+ * (phrase) changes. It shows the whole hand if that fits; when a slide carries
+ * the hand further, it shows every note and lets idle fingers leave the edge. A
+ * phrase whose notes span more than five frets has no such position; only then
+ * does the window move inside it.
  */
 export function fretWindows(steps: readonly HandStep[]): number[] {
   const windows: number[] = [];
   let first = 1;
   let i = 0;
   while (i < steps.length) {
-    let low = Infinity;
-    let high = -Infinity;
+    let notes = { low: Infinity, high: -Infinity };
+    const hand = { low: Infinity, high: -Infinity };
     let end = i;
     for (; end < steps.length && steps[end]!.group === steps[i]!.group; end++) {
       const step = steps[end]!;
       const frets = step.notes.filter((n) => n.fret > 0).map((n) => n.fret);
-      const nextLow = Math.min(low, step.hand, ...frets);
-      const nextHigh = Math.max(high, step.hand + HAND_FRETS - 1, ...frets);
-      if (end > i && nextHigh - nextLow >= FRETS_SHOWN) break;
-      low = nextLow;
-      high = nextHigh;
+      const wider = { low: Math.min(notes.low, ...frets), high: Math.max(notes.high, ...frets) };
+      if (wider.high - wider.low >= FRETS_SHOWN) break;
+      notes = wider;
+      hand.low = Math.min(hand.low, step.hand, ...frets);
+      hand.high = Math.max(hand.high, step.hand + HAND_FRETS - 1, ...frets);
     }
-    const last = first + FRETS_SHOWN - 1;
+    const fits = notes.high < 0 || hand.high - hand.low < FRETS_SHOWN;
+    const { low, high } = fits ? hand : notes;
     if (high <= FRETS_SHOWN) first = 1;
-    else if (low < first || high > last) first = Math.min(low, FRETS_ON_NECK - FRETS_SHOWN + 1);
+    else if (low < first || high >= first + FRETS_SHOWN)
+      first = Math.min(fits ? low : Math.max(hand.low, high - FRETS_SHOWN + 1), FRETS_ON_NECK - FRETS_SHOWN + 1);
     for (; i < end; i++) windows.push(first);
   }
   return windows;

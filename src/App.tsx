@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Fretboard, type LabelMode } from "./fretboard/Fretboard";
 import type { SoundingNote } from "./music/notes";
-import { buildSong, formatTime, nextPicked } from "./music/songModel";
+import { buildSong, following, formatTime, nextPicked } from "./music/songModel";
 import { usePractice } from "./player/usePractice";
 import { rangeOf } from "./practice/selection";
 import { practicePattern } from "./songs/practicePattern";
@@ -25,7 +25,8 @@ const OCTAVES = [
 
 function describe(note: SoundingNote): string {
   const place = note.fret === 0 ? "open" : `fret ${note.fret}`;
-  return `${note.name}  ·  ${note.string.name} string, ${place}  ·  Nashville ${note.nashville}`;
+  const slide = note.slideTo === null ? "" : `, slide to fret ${note.slideTo}`;
+  return `${note.name}  ·  ${note.string.name} string, ${place}${slide}  ·  Nashville ${note.nashville}`;
 }
 
 export function App() {
@@ -38,7 +39,8 @@ export function App() {
 
   const { selection, looping, status } = practice;
   const step = song.steps[practice.stepIndex]!;
-  const next = nextPicked(song.steps, step.index, rangeOf(song, selection), looping);
+  const range = rangeOf(song, selection);
+  const next = nextPicked(song.steps, step.index, range, looping);
   const phrase = selection.kind === "phrase" ? selection.index : step.phrase;
   const readout = step.notes.length > 0 ? step.notes.map(describe).join(", ") : "Rest";
   const original = song.key === song.info.originalKey;
@@ -109,7 +111,16 @@ export function App() {
             </div>
           )}
 
-          <Fretboard step={step} next={next} labels={labels} showHand={showHand} strike={status === "playing" && !practice.counting ? practice.strikes : null} />
+          <Fretboard
+            step={step}
+            next={next}
+            following={following(song.steps, step.index, range, looping)}
+            labels={labels}
+            showHand={showHand}
+            clock={practice.clock}
+            speed={practice.tempo.speed}
+            strike={status === "playing" && !practice.counting ? practice.strikes : null}
+          />
 
           <p className="readout">
             <span>{practice.counting ? "Count-in" : "Current note"}</span>
