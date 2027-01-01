@@ -37,9 +37,10 @@ export function fretWindows(steps: readonly HandStep[]): number[] {
     let end = i;
     for (; end < steps.length && steps[end]!.group === steps[i]!.group; end++) {
       const step = steps[end]!;
-      const frets = step.notes.filter((n) => n.fret > 0).map((n) => n.fret);
+      // Where a slide ends has to be in view too.
+      const frets = step.notes.flatMap((n) => [n.fret, n.slideTo ?? 0]).filter((fret) => fret > 0);
       const wider = { low: Math.min(notes.low, ...frets), high: Math.max(notes.high, ...frets) };
-      if (wider.high - wider.low >= FRETS_SHOWN) break;
+      if (end > i && wider.high - wider.low >= FRETS_SHOWN) break;
       notes = wider;
       hand.low = Math.min(hand.low, step.hand, ...frets);
       hand.high = Math.max(hand.high, step.hand + HAND_FRETS - 1, ...frets);

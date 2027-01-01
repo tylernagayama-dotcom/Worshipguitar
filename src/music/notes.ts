@@ -50,9 +50,10 @@ export function fingerName(finger: Finger): string {
 const { Shift, Legato } = model.SlideOutType;
 const slides = (note: model.Note) => note.slideTarget !== null && (note.slideOutType === Shift || note.slideOutType === Legato);
 
-/** A slide keeps the same finger pressed down all the way, so the first note decides it. */
+/** A slide or a held-over note keeps the same finger pressed down, so the first note decides it. */
 function fingerOf(note: model.Note): Finger | null {
   if (note.slideOrigin && slides(note.slideOrigin)) return fingerOf(note.slideOrigin);
+  if (note.isTieDestination && note.tieOrigin) return fingerOf(note.tieOrigin);
   const finger = note.leftHandFinger as number;
   return finger >= 0 && finger <= 4 ? (finger as Finger) : null;
 }

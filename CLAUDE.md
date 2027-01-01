@@ -9,6 +9,7 @@ A practice site that teaches beginners worship songs on electric guitar. Read `P
 - **Never use alphaTab's transpose setting.** It changes the sound but not the frets. Change key by rewriting string and fret on the notes, then reload the score.
 - **One source of truth.** Sound, dots, hand, labels and tab strip all read the same transformed score.
 - **Rights.** Anything in `songs/private/` must never reach a production build. Do not download, scrape or copy tabs from tab websites.
+- Bought music goes in `songs/private/<name>/` as `song.alphatex` and `song.json` with `"rights": "private-use"`. The local site opens the first one it finds; builds never read the folder.
 - Do not put Guitar Pro files, tabs or lyrics of copyrighted songs in tests or examples.
 
 ## Commands

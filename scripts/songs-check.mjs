@@ -1,15 +1,15 @@
-// The real song validator arrives in phase 3. Until then this passes only while
-// there are no songs, so an unchecked song can never look like a checked one.
-import { existsSync, readdirSync } from "node:fs";
+import { checkSong } from "./check-song.mjs";
+import { readSongs } from "./private-songs.mjs";
 
-const songs = ["songs/public", "songs/private"].flatMap((dir) =>
-  existsSync(dir)
-    ? readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => `${dir}/${e.name}`)
-    : [],
-);
-
-if (songs.length > 0) {
-  console.error(`Found songs, but the validator is not built yet (phase 3):\n${songs.join("\n")}`);
-  process.exit(1);
+let count = 0;
+let failed = false;
+for (const published of [true, false]) {
+  for (const song of readSongs(published ? "songs/public" : "songs/private")) {
+    count++;
+    const wrong = checkSong(song, { published });
+    if (wrong.length > 0) failed = true;
+    console.log(`${wrong.length > 0 ? "✗" : "✓"} ${song.info.title}${wrong.map((line) => `\n    ${line}`).join("")}`);
+  }
 }
-console.log("songs:check: no songs yet, nothing to validate.");
+console.log(`songs:check: ${count === 0 ? "no songs to validate" : `${count} checked`}.`);
+if (failed) process.exit(1);

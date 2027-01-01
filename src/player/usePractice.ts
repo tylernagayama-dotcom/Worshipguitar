@@ -149,9 +149,9 @@ export function usePractice(song: SongModel) {
     player.activeBeatsChanged.on((e) => {
       const index = stepForBeats(song.steps, e.activeBeats, player.tickPosition);
       setStepIndex(index);
-      // A note reached by a slide is not picked, so its string just rings on.
+      // A held-over note, or one reached by a slide, is not picked, so its string just rings on.
       const { notes } = song.steps[index]!;
-      if (notes.length === 0 || notes.some((n) => !n.slidInto)) setStrikes((n) => n + 1);
+      if (notes.length === 0 || notes.some((n) => !n.slidInto && !n.tied)) setStrikes((n) => n + 1);
     });
     // Sent at the end of every pass through a loop too.
     player.playerFinished.on(() => {

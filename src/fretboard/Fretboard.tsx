@@ -90,6 +90,8 @@ export function Fretboard({ step, next, following, labels, showHand, clock, spee
     notes.map((note) => {
       const sliding = kind === "dot" && note.slideTo !== null ? pose.slide : 0;
       const { x, y } = dotPosition(board, note.string.row, note.fret + sliding);
+      // While the neck is still moving, a note can be past its edge.
+      if (note.fret > 0 && (x < board.left || x > board.right)) return null;
       return (
         <g key={note.id} className={kind} opacity={kind === "dot" ? pose.dot : undefined} data-testid={kind} data-note={note.id} data-row={note.string.row} data-fret={note.fret}>
           <circle cx={x} cy={y} r={size.dot} />

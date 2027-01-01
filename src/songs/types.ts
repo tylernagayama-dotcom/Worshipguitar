@@ -3,7 +3,8 @@ export type SongInfo = {
   title: string;
   /** Writers, arranger, copyright line. */
   credits: string;
-  rights: "public-domain" | "own-work" | "licensed";
+  /** "private-use" is for bought music. It stays in songs/private and is never published. */
+  rights: "public-domain" | "own-work" | "licensed" | "private-use";
   /** Source link, or licence reference. */
   rightsProof: string;
   /** The key the song was written in, e.g. "D". */

@@ -105,6 +105,15 @@ describe("fret window", () => {
     expect(fretWindows(group)).toEqual([1, 9]);
   });
 
+  it("keeps the whole slide in view when it leaves the position", () => {
+    const climb = buildSong(withTex(String.raw`\ks D \ts 4 4 2.1{lf 2}.4 4.1{lf 4}.4 5.1{sl lf 2}.4 7.1{lf 2}.4 |`));
+    const group = climb.steps.map(({ hand, notes }) => ({ group: 0, hand, notes }));
+    const windows = fretWindows(group);
+    expect(windows[0]).toBe(1);
+    expect(windows[2]).toBeLessThanOrEqual(5);
+    expect(windows[2]! + 4).toBeGreaterThanOrEqual(7);
+  });
+
   it("never shows frets past the 22nd at the top of the neck", () => {
     expect(fretWindows([{ group: 0, hand: 20, notes: [] }])).toEqual([18]);
   });

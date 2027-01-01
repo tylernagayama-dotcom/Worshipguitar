@@ -1,7 +1,8 @@
 import { useState } from "react";
+import privateSongs from "virtual:private-songs";
 import { Fretboard, type LabelMode } from "./fretboard/Fretboard";
 import type { SoundingNote } from "./music/notes";
-import { buildSong, following, formatTime, nextPicked } from "./music/songModel";
+import { buildSong, following, formatTime, nextPicked, type Step } from "./music/songModel";
 import { usePractice } from "./player/usePractice";
 import { rangeOf } from "./practice/selection";
 import { practicePattern } from "./songs/practicePattern";
@@ -11,7 +12,8 @@ import { PhraseCard } from "./ui/PhraseCard";
 import { PlaybackBar } from "./ui/PlaybackBar";
 import { TabStrip } from "./ui/TabStrip";
 
-const song = buildSong(practicePattern);
+// Until the song list arrives, the local site opens the first private song.
+const song = buildSong(privateSongs[0] ?? practicePattern);
 const LABELS = [
   { value: "note", label: "Note" },
   { value: "fret", label: "Fret #", name: "Fret number" },
@@ -29,6 +31,13 @@ function describe(note: SoundingNote): string {
   return `${note.name}  ·  ${note.string.name} string, ${place}${slide}  ·  Nashville ${note.nashville}`;
 }
 
+/** In a long rest, the card shows the phrase to get ready for. */
+function phraseFor(step: Step): number {
+  if (step.phrase >= 0) return step.phrase;
+  const coming = song.phrases.findIndex((p) => p.start >= step.start);
+  return coming >= 0 ? coming : song.phrases.length - 1;
+}
+
 export function App() {
   const compact = useCompact();
   const practice = usePractice(song);
@@ -41,7 +50,7 @@ export function App() {
   const step = song.steps[practice.stepIndex]!;
   const range = rangeOf(song, selection);
   const next = nextPicked(song.steps, step.index, range, looping);
-  const phrase = selection.kind === "phrase" ? selection.index : step.phrase;
+  const phrase = selection.kind === "phrase" ? selection.index : phraseFor(step);
   const readout = step.notes.length > 0 ? step.notes.map(describe).join(", ") : "Rest";
   const original = song.key === song.info.originalKey;
 
