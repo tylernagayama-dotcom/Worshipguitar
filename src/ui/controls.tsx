@@ -2,24 +2,28 @@ import type { ReactNode } from "react";
 import chevronDown from "../assets/icons/chevron-down.svg";
 import chevronSmall from "../assets/icons/chevron-small.svg";
 import chevronUp from "../assets/icons/chevron-up.svg";
+import muted from "../assets/icons/muted.svg";
 import next from "../assets/icons/next.svg";
 import pause from "../assets/icons/pause.svg";
 import play from "../assets/icons/play.svg";
 import previous from "../assets/icons/previous.svg";
 import repeat from "../assets/icons/repeat.svg";
 import search from "../assets/icons/search.svg";
+import volume from "../assets/icons/volume.svg";
 
-/** The icons exported from Figma, with their size there. */
+/** Exported from Figma, with their size there. The two volume icons are drawn to match. */
 const ICONS = {
   "chevron-down": [chevronDown, 16],
   "chevron-small": [chevronSmall, 13],
   "chevron-up": [chevronUp, 20],
+  muted: [muted, 19],
   next: [next, 19],
   pause: [pause, 22],
   play: [play, 22],
   previous: [previous, 19],
   repeat: [repeat, 15],
   search: [search, 16],
+  volume: [volume, 19],
 } as const;
 
 /** Drawn as a mask, so the icon takes the text colour of either theme. */

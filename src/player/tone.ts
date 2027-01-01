@@ -1,3 +1,5 @@
+import { loudness, type Volume } from "./volume";
+
 /**
  * The guitar tone: a crunchy overdrive, a speaker cabinet, an echo and a soft
  * room, in that order, like a small worship pedalboard. Turn these to taste.
@@ -64,6 +66,8 @@ export type Tone = {
   setEcho: (seconds: number) => void;
   /** Off during the count-in, so the clicks stay clear. */
   setSpace: (on: boolean) => void;
+  /** The visitor's volume. It comes last, so the crunch stays the same at any volume. */
+  setVolume: (volume: Volume) => void;
 };
 
 export function createTone(context: BaseAudioContext): Tone {
@@ -87,7 +91,8 @@ export function createTone(context: BaseAudioContext): Tone {
   const level = gain(TONE.level);
   input.connect(bark).connect(gain(TONE.boost)).connect(drive);
   cabinet.reduce<AudioNode>((from, part) => from.connect(part), drive).connect(level).connect(limiter);
-  limiter.connect(gain(TONE.volume)).connect(context.destination);
+  const output = gain(TONE.volume);
+  limiter.connect(output).connect(context.destination);
 
   const space = gain(1);
   level.connect(space);
@@ -110,5 +115,7 @@ export function createTone(context: BaseAudioContext): Tone {
     input,
     setEcho: (seconds) => void echo.delayTime.setTargetAtTime(Math.min(3, seconds), context.currentTime, 0.05),
     setSpace: (on) => void space.gain.setTargetAtTime(on ? 1 : 0, context.currentTime, 0.005),
+    setVolume: ({ level: share, muted }) =>
+      void output.gain.setTargetAtTime(muted ? 0 : TONE.volume * loudness(share), context.currentTime, 0.015),
   };
 }

@@ -115,7 +115,7 @@ test("dragging the timeline out of the loop turns the loop off", async ({ page }
   await open(page);
   await section(page, "Intro").click();
   await loopButton(page).click();
-  const slider = (await page.getByRole("slider").boundingBox())!;
+  const slider = (await page.getByRole("slider", { name: "Position in the song" }).boundingBox())!;
   await page.mouse.move(slider.x + 4, slider.y + slider.height / 2);
   await page.mouse.down();
   await page.mouse.move(slider.x + slider.width * 0.75, slider.y + slider.height / 2, { steps: 5 });
@@ -146,4 +146,33 @@ test("less motion: the lit string stays flat and nothing glides", async ({ page 
   await play(page);
   await expect(page.getByTestId("struck")).toHaveCount(1);
   expect(await page.locator("[data-testid=struck] > g").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+});
+
+test("volume sits beside Play, works by mouse and keyboard, and is remembered", async ({ page }) => {
+  await open(page);
+  const slider = page.getByRole("slider", { name: "Volume" });
+  await expect(slider).toHaveValue("50");
+  const play = (await page.locator("button.play").boundingBox())!;
+  const box = (await slider.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  // Play stays in the middle, with the volume to its right and inside the screen.
+  expect(Math.abs(play.x + play.width / 2 - width / 2)).toBeLessThan(2);
+  expect(box.x).toBeGreaterThan(play.x + play.width);
+  expect(box.x + box.width).toBeLessThan(width);
+  expect(box.width).toBeGreaterThan(40);
+
+  await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+  await expect(slider).toHaveValue("100");
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("95");
+  await page.getByRole("button", { name: "Mute" }).click();
+  await expect(slider).toHaveValue("0");
+  await page.reload();
+  await expect(slider).toHaveValue("0");
+  await page.getByRole("button", { name: "Turn sound on" }).click();
+  await expect(slider).toHaveValue("95");
+  // The mouse was used last, so Space still plays.
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled({ timeout: 30_000 });
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
 });

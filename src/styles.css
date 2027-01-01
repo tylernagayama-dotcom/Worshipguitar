@@ -303,12 +303,16 @@ main {
 .track-title { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .track-part { color: var(--text-2); font-size: 12px; font-weight: 400; line-height: 16px; }
 .bar-middle { display: flex; flex: 0 1 600px; flex-direction: column; gap: 2px; }
-.transport { display: flex; justify-content: center; gap: 12px; }
+.transport { position: relative; display: flex; justify-content: center; gap: 12px; }
+/* Beside the play buttons without pushing Play off centre. */
+.volume { position: absolute; top: 0; right: 0; left: calc(50% + 94px); display: flex; align-items: center; gap: 2px; max-width: 140px; }
+.volume .slider { height: 44px; }
 .play { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--text); color: var(--on-text); }
 .play:disabled { opacity: 0.6; }
 .spinner { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 .practice-settings { display: flex; justify-content: flex-end; gap: 8px; width: 242px; }
+@media (min-width: 861px) and (max-width: 1040px) { .track { width: 160px; } }
 
 .timeline { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .slider { --handle: 8px; position: relative; flex: 1; height: 20px; }
@@ -392,6 +396,8 @@ main {
   .speed-button { min-width: 78px; }
   .loop { min-width: 96px; }
   .timeline { width: 100%; }
+  .transport { width: 100%; }
+  .volume { left: calc(50% + 84px); gap: 0; margin-right: 6px; }
   .slider { --handle: 14px; height: 44px; }
   .transport { gap: 16px; }
   .play { width: 48px; height: 48px; }

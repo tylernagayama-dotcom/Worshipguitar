@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatTime, type SongModel, type Span } from "../music/songModel";
 import type { Clock, Practice } from "../player/usePractice";
+import { NORMAL_VOLUME, type Volume } from "../player/volume";
 import { rangeOf, selectionName } from "../practice/selection";
 import { LOOPS_PER_STEP, SPEEDS } from "../practice/trainer";
 import { Icon, Segmented, Switch } from "./controls";
@@ -46,6 +47,7 @@ export function PlaybackBar({ song, practice }: Props) {
       <button type="button" className="icon-button" aria-label="Next section" onClick={() => goTo(section + 1)}>
         <Icon name="next" />
       </button>
+      <VolumeControl volume={practice.volume} onChange={practice.setVolume} />
     </div>
   );
   const timeline = <Timeline song={song} clock={practice.clock} range={range} looping={looping} onSeek={practice.seek} />;
@@ -94,6 +96,39 @@ export function PlaybackBar({ song, practice }: Props) {
         </div>
       )}
     </footer>
+  );
+}
+
+function VolumeControl({ volume, onChange }: { volume: Volume; onChange: (volume: Volume) => void }) {
+  const silent = volume.muted || volume.level === 0;
+  const shown = Math.round(volume.muted ? 0 : volume.level * 100);
+  return (
+    <div className="volume">
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={silent ? "Turn sound on" : "Mute"}
+        // Sound that was dragged down to nothing comes back at the normal volume.
+        onClick={() => onChange({ level: volume.level || NORMAL_VOLUME, muted: !silent })}
+      >
+        <Icon name={silent ? "muted" : "volume"} />
+      </button>
+      <div className="slider">
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={shown}
+          aria-label="Volume"
+          aria-valuetext={`${shown}%`}
+          onChange={(e) => onChange({ level: Number(e.target.value) / 100, muted: false })}
+        />
+        <i className="rail" />
+        <i className="rail-done" style={{ width: `${shown}%` }} />
+        <i className="handle" style={{ left: `${shown}%` }} />
+      </div>
+    </div>
   );
 }
 

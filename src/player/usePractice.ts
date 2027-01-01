@@ -18,6 +18,7 @@ import { rangeOf, type Selection } from "../practice/selection";
 import { tempoReducer, type Speed } from "../practice/trainer";
 import { applyPlayback, moveTo, setRange, webAudio } from "./commands";
 import { createTone, echoSeconds, type Tone } from "./tone";
+import { savedVolume, saveVolume } from "./volume";
 
 export type PlayerStatus = "loading" | "ready" | "playing" | "failed";
 
@@ -81,6 +82,7 @@ export function usePractice(song: SongModel) {
   const [looping, setLoopingState] = useState(false);
   const [countIn, setCountIn] = useState(false);
   const [tempo, dispatch] = useReducer(tempoReducer, { speed: 1, training: false, loops: 0 });
+  const [volume, setVolume] = useState(savedVolume);
   const [clock] = useState(createClock);
   /** What the player should do once its sound has loaded. */
   const wanted = useRef<{ range: Span | null; tick: number }>({ range: null, tick: 0 });
@@ -183,6 +185,10 @@ export function usePractice(song: SongModel) {
 
   useEffect(() => tone?.setEcho(echoSeconds(song.score.tempo, tempo.speed)), [tone, song, tempo.speed]);
   useEffect(() => tone?.setSpace(!counting), [tone, counting]);
+  useEffect(() => {
+    tone?.setVolume(volume);
+    saveVolume(volume);
+  }, [tone, volume]);
 
   const ready = load === "ready";
 
@@ -251,7 +257,7 @@ export function usePractice(song: SongModel) {
 
   const status: PlayerStatus = ready && playing ? "playing" : load;
   return {
-    host, api, status, counting, clock, stepIndex, strikes, selection, looping, tempo, countIn,
+    host, api, status, counting, clock, stepIndex, strikes, selection, looping, tempo, countIn, volume, setVolume,
     playPause, select, seek, clear, setLooping, setSpeed, setTraining, hold, setCountIn,
   };
 }
