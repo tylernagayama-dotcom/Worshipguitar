@@ -21,9 +21,9 @@
   --now: #62b0ff;
   --now-text: #071a30;
   --finger-name: #8cc6ff;
-  /* 58% see-through before; 30% less is 41%. Idle fingers go one step further. */
+  /* Idle fingers are fainter, so the playing one stands out and the strings show. */
   --hand: rgb(255 255 255 / 0.59);
-  --hand-idle: rgb(255 255 255 / 0.72);
+  --hand-idle: rgb(255 255 255 / 0.26);
   --switch-on: #a8cbb3;
   --switch-knob: #1a1a1a;
   --switch-off: #393939;
@@ -51,7 +51,7 @@
     --note: #f3d9ba;
     --finger-name: #1f5f9e;
     --hand: rgb(130 124 117 / 0.68);
-    --hand-idle: rgb(130 124 117 / 0.77);
+    --hand-idle: rgb(130 124 117 / 0.32);
     --switch-on: #34664a;
     --switch-knob: #fafafa;
     --switch-off: #e7e7e7;
