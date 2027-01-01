@@ -312,7 +312,12 @@ main {
 .spinner { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 .practice-settings { display: flex; justify-content: flex-end; gap: 8px; width: 242px; }
-@media (min-width: 861px) and (max-width: 1040px) { .track { width: 160px; } }
+@media (min-width: 861px) and (max-width: 1040px) {
+  .bar { gap: 20px; }
+  .track { width: 130px; }
+}
+/* No room for a slider beside the buttons: the phone's own volume keys and Mute remain. */
+@media (max-width: 350px) { .volume .slider { display: none; } }
 
 .timeline { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .slider { --handle: 8px; position: relative; flex: 1; height: 20px; }

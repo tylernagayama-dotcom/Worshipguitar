@@ -176,3 +176,38 @@ test("volume sits beside Play, works by mouse and keyboard, and is remembered", 
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
 });
+
+test("the volume changes what reaches the speakers, and 0 is silent", async ({ page }) => {
+  await page.addInitScript(() => {
+    // The last node joined to the speakers is the site's own volume.
+    const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+      if (to instanceof AudioDestinationNode) {
+        const meter = new AnalyserNode(this.context, { fftSize: 32768 });
+        connect.call(this, meter);
+        (window as unknown as { meter: AnalyserNode }).meter = meter;
+      }
+      return connect.call(this, to);
+    } as typeof AudioNode.prototype.connect;
+  });
+  await open(page);
+  const level = async (volume: string) => {
+    await page.getByRole("slider", { name: "Volume" }).fill(volume);
+    await page.waitForTimeout(900);
+    return page.evaluate(async () => {
+      let sum = 0;
+      for (let i = 0; i < 4; i++) {
+        await new Promise((done) => setTimeout(done, 700));
+        const wave = new Float32Array(32768);
+        (window as unknown as { meter: AnalyserNode }).meter.getFloatTimeDomainData(wave);
+        sum += wave.reduce((s, x) => s + x * x, 0);
+      }
+      return Math.sqrt(sum / 4 / 32768);
+    });
+  };
+  await play(page);
+  const normal = await level("50");
+  expect(normal).toBeGreaterThan(0.004);
+  expect(await level("100")).toBeGreaterThan(normal * 2);
+  expect(await level("0")).toBeLessThan(0.0001);
+});
